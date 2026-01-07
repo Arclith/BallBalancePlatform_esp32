@@ -11,6 +11,8 @@
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
 #include "esp_log.h"
 #include "esp_camera.h"      
 #include "my_ov7670.h"
@@ -18,9 +20,46 @@
 #include "driver/gpio.h"
 #include "esp_task_wdt.h"
 
-
-
 static const char *TAG = "MAIN";
+static QueueHandle_t frame_queue = NULL;
+static SemaphoreHandle_t usb_mutex = NULL;
+
+/**
+ * @brief 压缩工人：从队列抢图，并行压缩，竞争 USB 发送权
+ */
+void compression_worker(void *pvParameters)
+{
+    int core_id = (int)pvParameters;
+    while (1) {
+        camera_fb_t *fb = NULL;
+        if (xQueueReceive(frame_queue, &fb, portMAX_DELAY) == pdTRUE) {
+            uint8_t *jpg_buf = NULL;
+            size_t jpg_len = 0;
+            
+            // 软件并行压缩阶段 (利用 S3 的 PIE 向量指令)
+            if (core_id == 1) gpio_set_level(21, 0); 
+            bool converted = frame2jpg(fb, 20, &jpg_buf, &jpg_len);
+            if (core_id == 1) gpio_set_level(21, 1);
+
+            if (converted) {
+                if (xSemaphoreTake(usb_mutex, portMAX_DELAY) == pdTRUE) {
+                    uint8_t head[] = {0xAA, 0xBB, 0xCC, 0xDD, 0x00, 0x11, 0x22, 0x33};
+                    uint8_t tail[] = {0x33, 0x22, 0x11, 0x00, 0xDD, 0xCC, 0xBB, 0xAA};
+                    uint32_t len = jpg_len;
+
+                    usb_serial_jtag_write_bytes(head, 8, pdMS_TO_TICKS(10));
+                    usb_serial_jtag_write_bytes((uint8_t*)&len, 4, pdMS_TO_TICKS(10));
+                    usb_serial_jtag_write_bytes(jpg_buf, jpg_len, pdMS_TO_TICKS(500));
+                    usb_serial_jtag_write_bytes(tail, 8, pdMS_TO_TICKS(10));
+                    
+                    xSemaphoreGive(usb_mutex);
+                }
+                free(jpg_buf); 
+            }
+            esp_camera_fb_return(fb);
+        }
+    }
+}
 
 void app_main(void)
 {
@@ -102,41 +141,26 @@ void app_main(void)
         }
     }
 
-    ESP_LOGI(TAG, "Ready for Stream! Connect your Python script now...");
+    // 1. 创建同步组件
+    frame_queue = xQueueCreate(4, sizeof(camera_fb_t *));
+    usb_mutex = xSemaphoreCreateMutex();
+
+    // 2. 启动两个核心的工人（交叉并行）
+    xTaskCreatePinnedToCore(compression_worker, "comp0", 8192, (void*)0, 4, NULL, 0);
+    xTaskCreatePinnedToCore(compression_worker, "comp1", 8192, (void*)1, 5, NULL, 1);
+
+    ESP_LOGI(TAG, "Reverted to Dual-Core Software PIE. (S3 has no HW Encoder)");
     
     while (1) {
         esp_task_wdt_reset(); 
-
         camera_fb_t *fb = esp_camera_fb_get();
         if (fb) {
-            uint8_t *jpg_buf = NULL;
-            size_t jpg_len = 0;
-            
-            // 下降沿：开始压缩
-            gpio_set_level(21, 0); 
-            bool converted = frame2jpg(fb, 20, &jpg_buf, &jpg_len);
-            // 上升沿：结束压缩
-            gpio_set_level(21, 1); 
-
-            if (converted) {
-                uint8_t head[] = {0xAA, 0xBB, 0xCC, 0xDD, 0x00, 0x11, 0x22, 0x33};
-                uint8_t tail[] = {0x33, 0x22, 0x11, 0x00, 0xDD, 0xCC, 0xBB, 0xAA};
-                uint32_t len = jpg_len;
-
-                // 1. 发送头
-                usb_serial_jtag_write_bytes(head, 8, pdMS_TO_TICKS(10));
-                // 2. 发送长度 (4 字节)
-                usb_serial_jtag_write_bytes((uint8_t*)&len, 4, pdMS_TO_TICKS(10));
-                // 3. 发送 JPEG 负载
-                usb_serial_jtag_write_bytes(jpg_buf, jpg_len, pdMS_TO_TICKS(500));
-                // 4. 发送尾
-                usb_serial_jtag_write_bytes(tail, 8, pdMS_TO_TICKS(10));
-
-                free(jpg_buf); 
+            // 核心 0 只管拼命喂图到队列里
+            if (xQueueSend(frame_queue, &fb, 0) != pdTRUE) {
+                esp_camera_fb_return(fb);
             }
-            esp_camera_fb_return(fb);
         }
-        // 对于 S3 的 USB 传输，1ms 的延时已经足够
-        vTaskDelay(pdMS_TO_TICKS(1)); 
+        // 对于 DMA 采集，这里不需要长延时，1 tick 即可
+        vTaskDelay(1); 
     }
 }

@@ -58,7 +58,7 @@ esp_err_t ov7670_init(void)
         
         .sccb_i2c_port = -1, 
 
-        .pixel_format = PIXFORMAT_RGB565, 
+        .pixel_format = PIXFORMAT_YUV422, // 更改为 YUV422 以提升 JPEG 压缩速度
         .frame_size = FRAMESIZE_QVGA,   
         .fb_count = 2,
         .fb_location = CAMERA_FB_IN_PSRAM, 
