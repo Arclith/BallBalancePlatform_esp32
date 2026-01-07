@@ -54,15 +54,15 @@ esp_err_t ov7670_init(void)
         .pin_href = CAM_PIN_HREF,
         .pin_pclk = CAM_PIN_PCLK,
 
-        .xclk_freq_hz = 10000000, // 降低到 10MHz 确保信号稳定性，排除 DMA 性能问题
+        .xclk_freq_hz = 20000000, 
         
         .sccb_i2c_port = -1, 
 
-        .pixel_format = PIXFORMAT_RGB565,
-        .frame_size = FRAMESIZE_QVGA, // 恢复为小分辨率 QVGA (320x240)
+        .pixel_format = PIXFORMAT_RGB565, 
+        .frame_size = FRAMESIZE_QVGA,   
         .fb_count = 2,
-        .fb_location = CAMERA_FB_IN_PSRAM,
-        .grab_mode = CAMERA_GRAB_WHEN_EMPTY,
+        .fb_location = CAMERA_FB_IN_PSRAM, 
+        .grab_mode = CAMERA_GRAB_WHEN_EMPTY, 
     };
 
     // 【核心修改 2】
@@ -81,4 +81,51 @@ esp_err_t ov7670_init(void)
     vTaskDelay(pdMS_TO_TICKS(100));
 
     return esp_camera_init(&config);
+}
+
+void ov7670_set_clock_divider(uint8_t div)
+{
+    sensor_t *s = esp_camera_sensor_get();
+    if (s && s->set_reg) {
+        // 0x11 是 CLKRC 寄存器
+        s->set_reg(s, 0x11, 0x3F, div);
+    }
+}
+
+void ov7670_set_night_mode(bool enable)
+{
+    sensor_t *s = esp_camera_sensor_get();
+    if (s && s->set_reg) {
+        // 0x3B 是 COM11 寄存器
+        // 0xC4 为开启 (使能 + 1/4 帧率), 0x00 为关闭
+        s->set_reg(s, 0x3B, 0xFF, enable ? 0xC4 : 0x00);
+    }
+}
+
+void ov7670_apply_optimal_settings(void)
+{
+    sensor_t *s = esp_camera_sensor_get();
+    if (!s || !s->set_reg) return;
+
+    // 高级 Gamma 曲线校正 (0x7A-0x89)
+    s->set_reg(s, 0x7A, 0xFF, 0x20); s->set_reg(s, 0x7B, 0xFF, 0x10);
+    s->set_reg(s, 0x7C, 0xFF, 0x1E); s->set_reg(s, 0x7D, 0xFF, 0x35);
+    s->set_reg(s, 0x7E, 0xFF, 0x5A); s->set_reg(s, 0x7F, 0xFF, 0x69);
+    s->set_reg(s, 0x80, 0xFF, 0x76); s->set_reg(s, 0x81, 0xFF, 0x80);
+    s->set_reg(s, 0x82, 0xFF, 0x88); s->set_reg(s, 0x83, 0xFF, 0x8F);
+    s->set_reg(s, 0x84, 0xFF, 0x96); s->set_reg(s, 0x85, 0xFF, 0xA3);
+    s->set_reg(s, 0x86, 0xFF, 0xAF); s->set_reg(s, 0x87, 0xFF, 0xC4);
+    s->set_reg(s, 0x88, 0xFF, 0xD7); s->set_reg(s, 0x89, 0xFF, 0xE8);
+
+    // 颜色矩阵与增益
+    s->set_reg(s, 0x4F, 0xFF, 0x80); s->set_reg(s, 0x50, 0xFF, 0x80);
+    s->set_reg(s, 0x51, 0xFF, 0x00); s->set_reg(s, 0x52, 0xFF, 0x22);
+    s->set_reg(s, 0x53, 0xFF, 0x5E); s->set_reg(s, 0x54, 0xFF, 0x80);
+    s->set_reg(s, 0x13, 0xFF, 0xE7); // COM8: 开启 AEC/AGC/AWB
+    s->set_reg(s, 0x14, 0xFF, 0x6A); // COM9: 增益上限
+
+    // 自动曝光亮度目标窗口 (AEC Target Window)
+    s->set_reg(s, 0x24, 0xFF, 0x95); // AEW: 曝光高阈值
+    s->set_reg(s, 0x25, 0xFF, 0x33); // AEB: 曝光低阈值
+    s->set_reg(s, 0x26, 0xFF, 0xE3); // VPT: 快速调节灵敏度
 }
