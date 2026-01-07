@@ -59,7 +59,7 @@ esp_err_t ov7670_init(void)
         .sccb_i2c_port = -1, 
 
         .pixel_format = PIXFORMAT_RGB565,
-        .frame_size = FRAMESIZE_QVGA,
+        .frame_size = FRAMESIZE_QVGA, // 恢复为小分辨率 QVGA (320x240)
         .fb_count = 2,
         .fb_location = CAMERA_FB_IN_PSRAM,
         .grab_mode = CAMERA_GRAB_WHEN_EMPTY,

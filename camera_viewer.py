@@ -7,6 +7,10 @@ import time
 # ================= 配置区 =================
 SERIAL_PORT = 'COM6'  
 BAUD_RATE = 2000000   
+
+# 分辨率配置: QVGA=320x240, VGA=640x480
+IMG_WIDTH = 320
+IMG_HEIGHT = 240
 # ==========================================
 
 def main():
@@ -53,21 +57,21 @@ def main():
         # 验证尾部
         if footer == TAIL:
             try:
-                # 重新解析 RGB565 (手动处理大端字节序，解决噪点问题)
+                # 重新解析 RGB565 (手动处理大端字节序)
                 raw_bytes = np.frombuffer(img_payload, dtype=np.uint8)
+                
                 # 每两个字节拼接成一个 uint16
                 high = raw_bytes[0::2].astype(np.uint16)
                 low = raw_bytes[1::2].astype(np.uint16)
                 arr16 = (high << 8) | low
-                arr16 = arr16.reshape((480, 640))
                 
-                img = np.empty((480, 640, 3), dtype=np.uint8)
+                # 使用顶部宏定义的宽高
+                arr16 = arr16.reshape((IMG_HEIGHT, IMG_WIDTH))
+                
+                img = np.empty((IMG_HEIGHT, IMG_WIDTH, 3), dtype=np.uint8)
                 img[:,:,2] = ((arr16 & 0xF800) >> 11) << 3 # R
                 img[:,:,1] = ((arr16 & 0x07E0) >> 5) << 2  # G
                 img[:,:,0] = (arr16 & 0x001F) << 3         # B
-                
-                # 锐化或简单降噪处理（可选）
-                # img = cv2.GaussianBlur(img, (3,3), 0) 
                 
                 cv2.imshow('ESP32-S3 Camera Stream', img)
                 if cv2.waitKey(1) & 0xFF == ord('q'): break

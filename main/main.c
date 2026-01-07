@@ -60,11 +60,30 @@ void app_main(void)
         if (s->set_hmirror) { s->set_hmirror(s, 0); vTaskDelay(pdMS_TO_TICKS(50)); }
         if (s->set_vflip) { s->set_vflip(s, 0); vTaskDelay(pdMS_TO_TICKS(50)); }
 
-        // --- 仅调低刷新率 (CLKRC, 0x11) --- 
-        // 0x01: 2分频, 0x03: 4分频, 0x07: 8分频
-        // 分频越高，PCLK越低，传输越稳，单帧曝光时间越长
+        // --- “魔改级”社区参数优化：增强通透感与色彩 ---
         if (s->set_reg) {
-            s->set_reg(s, 0x11, 0x3F, 0x01); 
+            // 1. 降低刷新率保证稳定 (4分频)
+            s->set_reg(s, 0x11, 0x3F, 0x03); 
+
+            // 2. 高级 Gamma 曲线校正 (0x7A-0x89) - 提升对比度与暗部细节
+            s->set_reg(s, 0x7A, 0xFF, 0x20); s->set_reg(s, 0x7B, 0xFF, 0x10);
+            s->set_reg(s, 0x7C, 0xFF, 0x1E); s->set_reg(s, 0x7D, 0xFF, 0x35);
+            s->set_reg(s, 0x7E, 0xFF, 0x5A); s->set_reg(s, 0x7F, 0xFF, 0x69);
+            s->set_reg(s, 0x80, 0xFF, 0x76); s->set_reg(s, 0x81, 0xFF, 0x80);
+            s->set_reg(s, 0x82, 0xFF, 0x88); s->set_reg(s, 0x83, 0xFF, 0x8F);
+            s->set_reg(s, 0x84, 0xFF, 0x96); s->set_reg(s, 0x85, 0xFF, 0xA3);
+            s->set_reg(s, 0x86, 0xFF, 0xAF); s->set_reg(s, 0x87, 0xFF, 0xC4);
+            s->set_reg(s, 0x88, 0xFF, 0xD7); s->set_reg(s, 0x89, 0xFF, 0xE8);
+
+            // 3. 强化颜色控制矩阵 (MTX) - 解决发白和偏色
+            s->set_reg(s, 0x4F, 0xFF, 0x80); s->set_reg(s, 0x50, 0xFF, 0x80);
+            s->set_reg(s, 0x51, 0xFF, 0x00); s->set_reg(s, 0x52, 0xFF, 0x22);
+            s->set_reg(s, 0x53, 0xFF, 0x5E); s->set_reg(s, 0x54, 0xFF, 0x80);
+            s->set_reg(s, 0x58, 0xFF, 0x9E); // MTXS 控制
+
+            // 4. AGC/AEC 精准调节
+            s->set_reg(s, 0x13, 0xFF, 0xE7); // COM8: AGC/AEC/AWB
+            s->set_reg(s, 0x14, 0x70, 0x40); // COM9: 16x gain ceiling
         }
         
         // 【解决噪点关键方案 1】测试模式
