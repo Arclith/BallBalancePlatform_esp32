@@ -27,14 +27,11 @@ static const char *TAG = "OV7670_DRV";
 #define CAM_PIN_HREF    40  // 行同步信号 (Horizontal Reference)
 #define CAM_PIN_PCLK    42  // 像素时钟 (Pixel Clock)
 
-/**
- * @brief 使用官方 esp32-camera 驱动初始化 OV7670
- */
-esp_err_t ov7670_init(void)
+static sensor_t *s = NULL;
+
+esp_err_t ov7670_drv_install(void)
 {
-    // 1. 之前你自己写的 I2C 初始化有 ACK，是因为你手动控制了 STOP。
-    // 我们在这里强制官方驱动进入“软件模拟”或者“强制 STOP”模式。
-    
+
     camera_config_t config = {
         .pin_pwdn = CAM_PIN_PWDN,
         .pin_reset = CAM_PIN_RESET,
@@ -58,7 +55,7 @@ esp_err_t ov7670_init(void)
         
         .sccb_i2c_port = -1, 
 
-        .pixel_format = PIXFORMAT_YUV422, // 更改为 YUV422 以提升 JPEG 压缩速度
+        .pixel_format = PIXFORMAT_RGB565,
         .frame_size = FRAMESIZE_QVGA,   
         .fb_count = 2,
         .fb_location = CAMERA_FB_IN_PSRAM, 
@@ -83,29 +80,31 @@ esp_err_t ov7670_init(void)
     return esp_camera_init(&config);
 }
 
-void ov7670_set_clock_divider(uint8_t div)
+void ov7670_init(void)
 {
-    sensor_t *s = esp_camera_sensor_get();
-    if (s && s->set_reg) {
-        // 0x11 是 CLKRC 寄存器
-        s->set_reg(s, 0x11, 0x3F, div);
-    }
-}
 
-void ov7670_set_night_mode(bool enable)
-{
-    sensor_t *s = esp_camera_sensor_get();
-    if (s && s->set_reg) {
-        // 0x3B 是 COM11 寄存器
-        // 0xC4 为开启 (使能 + 1/4 帧率), 0x00 为关闭
-        s->set_reg(s, 0x3B, 0xFF, enable ? 0xC4 : 0x00);
+    esp_err_t ret = ov7670_drv_install();
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Camera init failed with error 0x%x", ret);
+        return;
     }
-}
+    s = esp_camera_sensor_get();
+    if(s == NULL) {
+        ESP_LOGE(TAG, "Camera sensor not found");
+        return ;
+    }
 
-void ov7670_apply_optimal_settings(void)
-{
-    sensor_t *s = esp_camera_sensor_get();
-    if (!s || !s->set_reg) return;
+    if (s->set_colorbar) { s->set_colorbar(s, 0);  }
+    if (s->set_whitebal) { s->set_whitebal(s, 1);  }
+    if (s->set_gain_ctrl) { s->set_gain_ctrl(s, 1); }
+    if (s->set_exposure_ctrl) { s->set_exposure_ctrl(s, 1); }
+    if (s->set_brightness) { s->set_brightness(s, 0); }
+    if (s->set_contrast) { s->set_contrast(s, 0x40);  }
+    if (s->set_saturation) { s->set_saturation(s, 0x60);  }
+    if (s->set_hmirror) { s->set_hmirror(s, 0);  }
+    if (s->set_vflip) { s->set_vflip(s, 0);  }
+    
+     s->set_reg(s, 0x11, 0x3F, 0x00); 
 
     // 高级 Gamma 曲线校正 (0x7A-0x89)
     s->set_reg(s, 0x7A, 0xFF, 0x20); s->set_reg(s, 0x7B, 0xFF, 0x10);
@@ -121,11 +120,35 @@ void ov7670_apply_optimal_settings(void)
     s->set_reg(s, 0x4F, 0xFF, 0x80); s->set_reg(s, 0x50, 0xFF, 0x80);
     s->set_reg(s, 0x51, 0xFF, 0x00); s->set_reg(s, 0x52, 0xFF, 0x22);
     s->set_reg(s, 0x53, 0xFF, 0x5E); s->set_reg(s, 0x54, 0xFF, 0x80);
-    s->set_reg(s, 0x13, 0xFF, 0xE7); // COM8: 开启 AEC/AGC/AWB
-    s->set_reg(s, 0x14, 0xFF, 0x6A); // COM9: 增益上限
+    
+    // 【解决过曝核心修改】
+    s->set_reg(s, 0x13, 0xFF, 0xE7); // COM8: 硬件自动曝光开启
+    s->set_reg(s, 0x14, 0xFF, 0x3A); // COM9: 降低自动增益上限(4x)，防止雪白一片
+    s->set_reg(s, 0x24, 0xFF, 0x75); // AEW: 调低高阈值，只要稍微亮一点就强制压低快门
+    s->set_reg(s, 0x25, 0xFF, 0x30); // AEB: 调低低阈值
+    s->set_reg(s, 0x26, 0xFF, 0xFB); // VPT: 快速响应步长拉满，让曝光调节不再“迟钝”
+   // s->set_reg(s, 0x4C, 0xFF, 0x10); 
+    
+    s->set_reg(s, 0x42, 0x01, 0x01); // COM17: 开启全屏曝光采样，防止局部高光导致整体过曝
 
-    // 自动曝光亮度目标窗口 (AEC Target Window)
-    s->set_reg(s, 0x24, 0xFF, 0x95); // AEW: 曝光高阈值
-    s->set_reg(s, 0x25, 0xFF, 0x33); // AEB: 曝光低阈值
-    s->set_reg(s, 0x26, 0xFF, 0xE3); // VPT: 快速调节灵敏度
+}
+
+void ov7670_set_clock_divider(uint8_t div)
+{
+    s->set_reg(s, 0x11, 0x3F, div);
+}
+
+void ov7670_set_night_mode(bool enable)
+{
+    s->set_reg(s, 0x3B, 0xFF, enable ? 0xC4 : 0x00);
+}
+
+void ov7670_color_test(bool enable)
+{
+     s->set_colorbar(s, enable);
+}
+
+void ov7670_framesize_set(uint8_t size)
+{
+    s->set_framesize(s, size);
 }

@@ -1,4 +1,8 @@
 {
+  "workbench.editorAssociations": {
+    "*.hex": "hexEditor.hexedit",
+    "*.ini": "hexEditor.hexedit"
+},
   "C_Cpp.intelliSenseEngine": "default",
   "idf.espIdfPathWin": "d:\\v5.5.1\\esp-idf",
   "idf.pythonInstallPath": "d:\\esp-idf-tools\\tools\\idf-python\\3.11.2\\python.exe",
@@ -16,5 +20,12 @@
     "--compile-commands-dir=${workspaceFolder}\\build"
   ],
   "idf.flashType": "JTAG",
-  "idf.portWin": "COM6"
+  "idf.portWin": "COM6",
+  "terminal.integrated.env.windows": {
+    "IDF_PY_COLORS": "1",
+    "FORCE_COLOR": "1",
+    "PY_COLORS": "1"
+  }
+  
 }
+

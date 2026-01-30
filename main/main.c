@@ -20,10 +20,32 @@
 #include "driver/gpio.h"
 #include "esp_task_wdt.h"
 
+#define CAM_TO_TFT_ENABLE 
+
 static const char *TAG = "MAIN";
+esp_err_t drv_install(void);
+void communicate_task_init(void); 
+void cam_task_init(void);
+void lcd_task_init(void);
+
+
+#ifdef CAM_TO_TFT_ENABLE
+void app_main(void){
+    drv_install();
+    communicate_task_init();
+    lcd_task_init();
+    cam_task_init();
+    gpio_set_level(48,1);
+
+    while(1){
+        vTaskDelay(10000);
+    }
+}
+
+#else
+
 static QueueHandle_t frame_queue = NULL;
 static SemaphoreHandle_t usb_mutex = NULL;
-
 /**
  * @brief 压缩工人：从队列抢图，并行压缩，竞争 USB 发送权
  */
@@ -38,7 +60,7 @@ void compression_worker(void *pvParameters)
             
             // 软件并行压缩阶段 (利用 S3 的 PIE 向量指令)
             if (core_id == 1) gpio_set_level(21, 0); 
-            bool converted = frame2jpg(fb, 20, &jpg_buf, &jpg_len);
+            bool converted = frame2jpg(fb, 30, &jpg_buf, &jpg_len);
             if (core_id == 1) gpio_set_level(21, 1);
 
             if (converted) {
@@ -60,6 +82,7 @@ void compression_worker(void *pvParameters)
         }
     }
 }
+
 
 void app_main(void)
 {
@@ -90,44 +113,16 @@ void app_main(void)
     // 严禁任何日志输出，防止污染数据流
     esp_log_level_set("*", ESP_LOG_NONE);
 
-    if (ov7670_init() != ESP_OK) {
-        return;
-    }
+    ov7670_init();
+
     
     vTaskDelay(pdMS_TO_TICKS(500)); 
 
-    // 使用封装好的库函数
-    ov7670_apply_optimal_settings();
-    ov7670_set_clock_divider(CONFIG_CLK_DIV1);
     ov7670_set_night_mode(false); // 明确关闭
+    ov7670_color_test(true); 
 
     sensor_t *s = esp_camera_sensor_get();
     if (s) {
-        ESP_LOGI(TAG, "Configuring OV7670 sensor (with safety checks)...");
-        
-        // 增加函数指针判空检查
-        if (s->set_colorbar) { s->set_colorbar(s, 0); vTaskDelay(pdMS_TO_TICKS(50)); }
-        
-        if (s->set_whitebal) { s->set_whitebal(s, 1); vTaskDelay(pdMS_TO_TICKS(50)); }
-        if (s->set_gain_ctrl) { s->set_gain_ctrl(s, 1); vTaskDelay(pdMS_TO_TICKS(50)); }
-        if (s->set_exposure_ctrl) { s->set_exposure_ctrl(s, 1); vTaskDelay(pdMS_TO_TICKS(50)); }
-        
-
-        if (s->set_brightness) { s->set_brightness(s, 0x00); vTaskDelay(pdMS_TO_TICKS(50)); }
-        // 对比度：默认0x40，降低到0x30减少分层
-        if (s->set_contrast) { s->set_contrast(s, 0x40); vTaskDelay(pdMS_TO_TICKS(50)); }
-        // 饱和度：默认0x60，降低到0x40减少溢出
-        if (s->set_saturation) { s->set_saturation(s, 0x60); vTaskDelay(pdMS_TO_TICKS(50)); }
-
-        if (s->set_hmirror) { s->set_hmirror(s, 0); vTaskDelay(pdMS_TO_TICKS(50)); }
-        if (s->set_vflip) { s->set_vflip(s, 0); vTaskDelay(pdMS_TO_TICKS(50)); }
-        
-        // 【解决噪点关键方案 1】测试模式
-        // 如果你还是觉得噪点多，请把下面的 0 改成 1 开启彩条测试模式。
-        // 如果开启彩条后画面清晰，说明是摄像头感光芯片或光线问题；
-        // 如果开启彩条依然有噪点（花屏），说明是 PCLK/数据线 干扰或时序问题。
-        if (s->set_colorbar) { s->set_colorbar(s, 0); } 
-
         ESP_LOGI(TAG, "Safe configuration complete. Starting warm-up...");
         for(int i=0; i<5; i++){
             ESP_LOGI(TAG, "Fetching warm-up frame %d...", i);
@@ -164,3 +159,5 @@ void app_main(void)
         vTaskDelay(1); 
     }
 }
+
+#endif

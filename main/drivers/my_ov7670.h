@@ -10,19 +10,18 @@ extern "C" {
 #define CONFIG_CLK_DIV2          0x01    //2倍分频
 #define CONFIG_CLK_DIV4          0x03    //4倍分频
 
-/**
- * @brief 初始化 LEDC 以产生 OV7670 所需的 XCLK (20MHz)
- */
+#define FRAMESIZE_320x240   FRAMESIZE_QVGA   
+#define FRAMESIZE_160x120   FRAMESIZE_QQVGA
+#define FRAMESIZE_640x480   FRAMESIZE_VGA
 
- 
 /**
- * @brief 初始化 GPIO、I2C 并探测 OV7670
+ * @brief 安装驱动,初始化 OV7670 摄像头
  */
-esp_err_t ov7670_init(void);
+void ov7670_init(void);
 
 /**
  * @brief 设置 OV7670 的时钟分频
- * @param div 分频系数 (0-63, 实际分频为 div+1)
+ * @param div 分频系数 (CONFIG_CLK_DIV1, CONFIG_CLK_DIV2, CONFIG_CLK_DIV4)
  */
 void ov7670_set_clock_divider(uint8_t div);
 
@@ -33,9 +32,16 @@ void ov7670_set_clock_divider(uint8_t div);
 void ov7670_set_night_mode(bool enable);
 
 /**
- * @brief 应用预设的优化参数 (Gamma, 对比度等)
+ * @brief 开启或关闭彩条测试模式
+ * @param enable true: 开启, false: 关闭
  */
-void ov7670_apply_optimal_settings(void);
+void ov7670_color_test(bool enable);
+
+/**
+ * @brief 设置帧大小
+ * @param size 帧大小 (FRAMESIZE_320x240, FRAMESIZE_160x120, FRAMESIZE_640x480)
+ */
+void ov7670_framesize_set(uint8_t size);
 
 #ifdef __cplusplus
 }

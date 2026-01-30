@@ -6,3 +6,10 @@ cmake_minimum_required(VERSION 3.5)
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(project-name)
+
+# Force GCC/Clang to always emit colored diagnostics when supported.
+# This helps readable build output in terminals that support ANSI colors.
+if (NOT MSVC)
+	add_compile_options($<$<COMPILE_LANGUAGE:C>:-fdiagnostics-color=always>)
+	add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fdiagnostics-color=always>)
+endif()
