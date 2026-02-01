@@ -1,8 +1,11 @@
 {
   "workbench.editorAssociations": {
     "*.hex": "hexEditor.hexedit",
-    "*.ini": "hexEditor.hexedit"
-},
+    "*.ini": "hexEditor.hexedit",
+    "*.copilotmd": "vscode.markdown.preview.editor",
+    "{hexdiff}:/**/*.*": "hexEditor.hexedit",
+    "*.bin": "hexEditor.hexedit"
+  },
   "C_Cpp.intelliSenseEngine": "default",
   "idf.espIdfPathWin": "d:\\v5.5.1\\esp-idf",
   "idf.pythonInstallPath": "d:\\esp-idf-tools\\tools\\idf-python\\3.11.2\\python.exe",
@@ -25,7 +28,20 @@
     "IDF_PY_COLORS": "1",
     "FORCE_COLOR": "1",
     "PY_COLORS": "1"
-  }
-  
+  },
+  "actionButtons": {
+    "defaultColor": "#ff0034", // Can also use string color names.
+    "loadNpmCommands": false, // Disables automatic generation of actions for npm commands.
+    "reloadButton": "♻️", // Custom reload button text or icon (default ↻). null value enables automatic reload on configuration change
+    "inheritGlobalCommands": false, // In case you use workspace-scope settings, and want to also use User (global) scope settings, you might enable this
+    "commands": [
+        {
+            "cwd": "${workspaceFolder}",
+            "name": "$(play) 启动 Camera Viewer",
+            "color": "yellow",
+            "command": " & D:/STM32_project/esp32/.venv/Scripts/python.exe d:/STM32_project/esp32/camera_viewer.py"
+        }
+    ]
+}
 }
 

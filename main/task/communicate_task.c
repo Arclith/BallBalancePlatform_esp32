@@ -109,10 +109,8 @@ uint8_t listen_to_stm(uint8_t* data_buf, uint16_t len){
 
 void communicate_task_entry(void *p){
 
-
-
     while(1){
-        vTaskDelay(2000);
+        vTaskDelay(200000);
     }
 }
 

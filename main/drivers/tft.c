@@ -18,7 +18,7 @@ static const char *TAG = "tft";
 #define SPI2_TFT_CS_PIN  10
 #define SPI2_TFT_DC_PIN  9   // D/C pin, change to your wiring
 #define SPI2_TFT_RST_PIN 8   // Reset pin, set to -1 if not used
-#define SPI2_TFT_CLK_MHZ	40
+#define SPI2_TFT_CLK_MHZ	30
 
 
 static esp_lcd_panel_io_handle_t s_io = NULL;

@@ -19,7 +19,7 @@ void lcd_task_entry(void *p){
     while(1){
 
 
-     vTaskDelay(2000);
+     vTaskDelay(200000);
 
     }
 }

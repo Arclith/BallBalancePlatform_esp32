@@ -19,15 +19,26 @@
 #include "driver/usb_serial_jtag.h"
 #include "driver/gpio.h"
 #include "esp_task_wdt.h"
+#include "esp_freertos_hooks.h"
 
 #define CAM_TO_TFT_ENABLE 
 
 static const char *TAG = "MAIN";
+
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
 esp_err_t drv_install(void);
 void communicate_task_init(void); 
 void cam_task_init(void);
 void lcd_task_init(void);
-
+void shell_task_init(void);
+void yuyv_to_binary(uint16_t *buf, uint16_t *binary, int width, int height, uint8_t thr);
+void yuyv_to_binary_self(uint16_t *buf,int width, int height, uint8_t thr) {
+    int len = width * height;
+    for (int i = 0; i  < len; i++) {
+        uint8_t y = buf[i]&0x00FF;
+        buf[i] = (y < thr) ? 0 : 0xFFFF;
+    }
+}
 
 #ifdef CAM_TO_TFT_ENABLE
 void app_main(void){
@@ -35,12 +46,15 @@ void app_main(void){
     communicate_task_init();
     lcd_task_init();
     cam_task_init();
+    shell_task_init();
     gpio_set_level(48,1);
+    ESP_LOGE(TAG,"time:12:54");
 
     while(1){
-        vTaskDelay(10000);
+        vTaskDelay(5000);
     }
 }
+
 
 #else
 
@@ -84,6 +98,8 @@ void compression_worker(void *pvParameters)
 }
 
 
+/// @brief 
+/// @param  
 void app_main(void)
 {
     // 配置 USB Serial JTAG 驱动。
@@ -119,7 +135,7 @@ void app_main(void)
     vTaskDelay(pdMS_TO_TICKS(500)); 
 
     ov7670_set_night_mode(false); // 明确关闭
-    ov7670_color_test(true); 
+    ov7670_color_test(0); 
 
     sensor_t *s = esp_camera_sensor_get();
     if (s) {
@@ -146,11 +162,14 @@ void app_main(void)
 
     ESP_LOGI(TAG, "Reverted to Dual-Core Software PIE. (S3 has no HW Encoder)");
     
+     void * p = (uint8_t *)heap_caps_malloc(240*320*2, MALLOC_CAP_SPIRAM);
     while (1) {
         esp_task_wdt_reset(); 
         camera_fb_t *fb = esp_camera_fb_get();
         if (fb) {
             // 核心 0 只管拼命喂图到队列里
+          yuyv_to_binary((uint16_t *)fb->buf, (uint16_t *)p, fb->width, fb->height, 128);
+     //       yuyv_to_binary_self((uint16_t *)fb->buf, fb->width, fb->height, 128);
             if (xQueueSend(frame_queue, &fb, 0) != pdTRUE) {
                 esp_camera_fb_return(fb);
             }

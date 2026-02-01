@@ -8,24 +8,27 @@
 
 static const char *TAG = "OV7670_DRV";
 
-// 引脚宏定义 (统一在此维护)
+
+
+#define CAM_PIN_D7      18  // 数据线 D7
+#define CAM_PIN_D5      17  // 数据线 D5
+#define CAM_PIN_D3      16   // 数据线 D3
+#define CAM_PIN_D1      15   // 数据线 D1
+#define CAM_PIN_D6      7   // 数据线 D6
+#define CAM_PIN_D4      6  // 数据线 D4
+#define CAM_PIN_D2      5  // 数据线 D2
+#define CAM_PIN_D0      4   // 数据线 D0
+
 #define CAM_PIN_PWDN    47  // 功耗控制 (Power Down)
 #define CAM_PIN_RESET   38  // 复位引脚 (Reset)
 #define CAM_PIN_XCLK    39  // 外部主时钟 (System Clock Input)
 #define CAM_PIN_SIOD    41  // SCCB 数据 (I2C SDA)
 #define CAM_PIN_SIOC    2   // SCCB 时钟 (I2C SCL)
-
-#define CAM_PIN_D7      18  // 数据线 D7
-#define CAM_PIN_D6      17  // 数据线 D6
-#define CAM_PIN_D5      16  // 数据线 D5
-#define CAM_PIN_D4      15  // 数据线 D4
-#define CAM_PIN_D3      7   // 数据线 D3
-#define CAM_PIN_D2      6   // 数据线 D2
-#define CAM_PIN_D1      5   // 数据线 D1
-#define CAM_PIN_D0      4   // 数据线 D0
 #define CAM_PIN_VSYNC   1   // 场同步信号 (Vertical Sync)
 #define CAM_PIN_HREF    40  // 行同步信号 (Horizontal Reference)
 #define CAM_PIN_PCLK    42  // 像素时钟 (Pixel Clock)
+
+#define CAM_CLK_FREQ_MHZ   14
 
 static sensor_t *s = NULL;
 
@@ -51,11 +54,11 @@ esp_err_t ov7670_drv_install(void)
         .pin_href = CAM_PIN_HREF,
         .pin_pclk = CAM_PIN_PCLK,
 
-        .xclk_freq_hz = 20000000, 
+        .xclk_freq_hz = CAM_CLK_FREQ_MHZ * 1000000, 
         
         .sccb_i2c_port = -1, 
 
-        .pixel_format = PIXFORMAT_RGB565,
+        .pixel_format = PIXFORMAT_YUV422,
         .frame_size = FRAMESIZE_QVGA,   
         .fb_count = 2,
         .fb_location = CAMERA_FB_IN_PSRAM, 
