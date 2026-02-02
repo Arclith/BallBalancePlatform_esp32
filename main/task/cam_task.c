@@ -130,46 +130,64 @@ void yuyv_to_binary(uint16_t *buf, uint16_t *binary, int width, int height, uint
 // 定义一个 128 位向量类型，包含 8 个 uint16_t
 typedef uint16_t v8u16 __attribute__((vector_size(16)));
 
-void yuyv_to_binary_simd(uint16_t *buf,int width, int height, uint8_t thr) {
-    int len = width * height;
-    // 1. 准备阈值向量 (每个 16 位里都放阈值)
-    // 因为你的 Y 在低 8 位，所以阈值设为 thr，高位 0 也不影响比较
-    v8u16 v_thr = {thr, thr, thr, thr, thr, thr, thr, thr};
-    v8u16 v_zero = {0, 0, 0, 0, 0, 0, 0, 0};
-    v8u16 v_ones = {0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF};
-    v8u16 v_mask = {0x00FF, 0x00FF, 0x00FF, 0x00FF, 0x00FF, 0x00FF, 0x00FF, 0x00FF};
+void yuyv_to_binary_simd(uint16_t *buf, int width, int height, uint8_t thr) {
+    int total_pixels = width * height;
+    
 
-    // 2. 强制转换指针
-    v8u16 *v_buf = (v8u16 *)buf;
-    int vec_len = len / 8; // 一次处理 8 个像素
+    int vec_count = total_pixels / 8;
+    
+    // 准备参数块（必须 16 字节对齐）
+    uint16_t params[24] __attribute__((aligned(16))) = {
+        thr, thr, thr, thr, thr, thr, thr, thr,             
+        0x00FF, 0x00FF, 0x00FF, 0x00FF, 0x00FF, 0x00FF, 0x00FF, 0x00FF, 
+        0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF  
+    };
 
-    for (int i = 0; i < vec_len; i++) {
-        v8u16 data = v_buf[i];     // 一次性从 PSRAM 读入 128 位 (8个像素)
-        v8u16 y_only = data & v_mask; // 屏蔽高位的 U/V
-        
-        // 向量比较：y_only < v_thr
-        // GCC 会把这个编译成 S3 的向量比较指令 (EE.V CMP)
-        // 结果是一个掩码：满足条件为全 1，不满足为 0
-        v8u16 res_mask = (y_only < v_thr); 
+    uint16_t *p_in = buf;
+    uint16_t *p_out = buf;
+    uint16_t *p_p = params; // 关键修正 2: 使用明确的指针变量
+    int loop_count = vec_count;
 
-        // 根据掩码选择 0 还是 0xFFFF
-        // 这里利用掩码特性：(mask & 0x0000) | (~mask & 0xFFFF)
-        v_buf[i] = ~res_mask; // 如果 y < thr, mask 为 0xFFFF, ~mask 为 0 (黑色)
-                              // 如果 y >= thr, mask 为 0, ~mask 为 0xFFFF (白色)
+    asm volatile (
+        "ee.vld.128.ip q1, %3, 16 \n"    // 加载阈值，p_p 指针后移 16
+        "ee.vld.128.ip q2, %3, 16 \n"    // 加载掩码，p_p 指针后移 16
+        "ee.xorq q4, q4, q4 \n"          // q4 = 0
+        "ee.vld.128.ip q5, %3, 0 \n"     // 加载全 1 (0xFFFF)
+        "1: \n"
+        "ee.vld.128.ip q0, %0, 16 \n"    // 加载 8 像素
+        "ee.andq q0, q0, q2 \n"          // 提取 Y
+        "ee.vsubs.s16 q0, q0, q1 \n"     // q0 = Y - thr
+        "ee.vmin.s16 q0, q0, q4 \n"      // q0 = min(q0, 0)
+        "ee.vmax.s16 q0, q0, q5 \n"      // q0 = max(q0, -1)
+        "ee.notq q0, q0 \n"              // 取反得到结果
+        "ee.vst.128.ip q0, %1, 16 \n"    // 写回
+        "addi %2, %2, -1 \n"            
+        "bnez %2, 1b \n"
+        : "+r"(p_in), "+r"(p_out), "+r"(loop_count), "+r"(p_p)
+        : 
+        : "memory"
+    );
+
+    // 处理不足 8 个像素的末尾部分
+    for (int i = 0; i < (total_pixels % 8); i++) {
+        int idx = vec_count * 8 + i;
+        uint8_t y = buf[idx] & 0x00FF;
+        buf[idx] = (y >= thr) ? 0xFFFF : 0x0000;
     }
 }
 
 void cam_task_entry(void *par){
     
-    //>dump binary memory output2.bin 0x3c07ad60 0x3c0c0560
+    //>dump binary memory output2.bin 0x3c07ad90 0x3C0A05D0
     //>dump binary memory output1.bin 0x3c051930 0x3c07792f fb->buf
     //>dump binary memory output.bin 0x3c0a4164 0x3c0c6963 p
     while(1){
         volatile camera_fb_t * volatile fb = esp_camera_fb_get();
         if (fb) {
             yuyv_to_binary_simd((uint16_t *)fb->buf, fb->width, fb->height, 64);
+          //yuyv_to_binary_self((uint16_t *)fb->buf, fb->width, fb->height, 128);
          
-            tft_display(0, 0, fb->width, fb->height,fb->buf, 2000);
+                  tft_display(0, 0, fb->width, fb->height,fb->buf, 2000);
             esp_camera_fb_return(fb);
             cal_frame_rate();
            // vTaskDelay(1);

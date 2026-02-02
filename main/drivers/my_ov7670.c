@@ -28,7 +28,7 @@ static const char *TAG = "OV7670_DRV";
 #define CAM_PIN_HREF    40  // 行同步信号 (Horizontal Reference)
 #define CAM_PIN_PCLK    42  // 像素时钟 (Pixel Clock)
 
-#define CAM_CLK_FREQ_MHZ   14
+#define CAM_CLK_FREQ_MHZ   14.5
 
 static sensor_t *s = NULL;
 
