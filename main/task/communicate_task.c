@@ -3,14 +3,16 @@
 #include "drv_uart.h"
 #include <string.h>
 #include "esp_err.h"
+#include "typedef.h"
 
 static const char *TAG = "comm_task";
-#define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
+#define LOG_LOCAL_LEVEL ESP_LOG_INFO
 #include "esp_log.h"
 
 #define ACK_RETRY_MS 5
 
 uint8_t seq = 0;
+extern QueueHandle_t xMailbox;
 
 
 uint8_t crc8(const uint8_t *data, uint16_t len)
@@ -32,19 +34,24 @@ void send_ack(uint8_t seq_recv){
 
 uint8_t wait_ack(uint16_t timeout_ms){
     uint8_t buf;
-    if(uart_receive(0, &buf, 1, timeout_ms) == ESP_OK){
-        if(buf == seq){
-            ESP_LOGI(TAG,"ack ok");
-            seq++;
-            return ESP_OK;
-        }else{
-            ESP_LOGD(TAG,"ack error");
-            return ESP_ERR_INVALID_RESPONSE ;
+    uint32_t start_tick = xTaskGetTickCount();
+    while(xTaskGetTickCount() - start_tick < pdMS_TO_TICKS(timeout_ms)){
+        int ret = uart_receive(0, &buf, 1, timeout_ms);
+        if(ret == ESP_OK){
+            if(buf == seq){
+                ESP_LOGD(TAG,"ack ok");
+                seq++;
+                return ESP_OK;
+            }else{
+                ESP_LOGD(TAG,"ack error");
+            }
+        }else if(ret == ESP_ERR_TIMEOUT){
+            ESP_LOGD(TAG,"ack timeout");
+        }else if(ret == ESP_FAIL){
+            ESP_LOGD(TAG,"ack  error");
         }
-    }else{
-        ESP_LOGD(TAG,"wait_ack timeout");
-        return ESP_ERR_TIMEOUT;
     }
+    return ESP_ERR_TIMEOUT;
 }
 
 void send_to_stm(const uint8_t* data_buf, uint8_t len,uint16_t timeout_ms){
@@ -110,7 +117,11 @@ uint8_t listen_to_stm(uint8_t* data_buf, uint16_t len){
 void communicate_task_entry(void *p){
 
     while(1){
-        vTaskDelay(200000);
+        uint8_t f[10];
+        if(xQueueReceive(xMailbox, f, portMAX_DELAY) == pdTRUE){
+            if(f[0] == 1 || f[0] == 3) send_to_stm(f, 5, 1000);
+            if(f[0] == 2) send_to_stm(f, 9, 1000);
+        }
     }
 }
 
@@ -120,6 +131,6 @@ void communicate_task_init(void){
                             "comm_task",
                                 4096,
                                 NULL,
-                                20,
+                                21,
                                 NULL);
 }

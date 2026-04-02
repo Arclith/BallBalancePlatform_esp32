@@ -20,6 +20,8 @@
 #include "driver/gpio.h"
 #include "esp_task_wdt.h"
 #include "esp_freertos_hooks.h"
+#include "typedef.h"
+#include "tft.h"
 
 #define CAM_TO_TFT_ENABLE 
 
@@ -43,15 +45,20 @@ void yuyv_to_binary_self(uint16_t *buf,int width, int height, uint8_t thr) {
 #ifdef CAM_TO_TFT_ENABLE
 void app_main(void){
     drv_install();
-    communicate_task_init();
-    lcd_task_init();
+#ifdef DEBUG
+    tft_init();
     cam_task_init();
+#else
+    cam_task_init();
+    lcd_task_init();
+#endif
     shell_task_init();
+    communicate_task_init();
     gpio_set_level(48,1);
     ESP_LOGE(TAG,"time:12:54");
 
     while(1){
-        vTaskDelay(5000);
+        vTaskDelay(500000);
     }
 }
 
@@ -168,7 +175,7 @@ void app_main(void)
         camera_fb_t *fb = esp_camera_fb_get();
         if (fb) {
             // 核心 0 只管拼命喂图到队列里
-          yuyv_to_binary((uint16_t *)fb->buf, (uint16_t *)p, fb->width, fb->height, 128);
+     //     yuyv_to_binary((uint16_t *)fb->buf, (uint16_t *)p, fb->width, fb->height, 128);
      //       yuyv_to_binary_self((uint16_t *)fb->buf, fb->width, fb->height, 128);
             if (xQueueSend(frame_queue, &fb, 0) != pdTRUE) {
                 esp_camera_fb_return(fb);

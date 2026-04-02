@@ -55,6 +55,7 @@
 
 static const char *TAG = "cam_hal";
 static cam_obj_t *cam_obj = NULL;
+volatile uint32_t g_cam_fb_drop_cnt = 0;
 #if defined(CONFIG_CAMERA_PSRAM_DMA)
 #define CAMERA_PSRAM_DMA_ENABLED CONFIG_CAMERA_PSRAM_DMA
 #else
@@ -68,6 +69,8 @@ static portMUX_TYPE g_psram_dma_lock = portMUX_INITIALIZER_UNLOCKED;
 #ifndef CAM_LOG_SPAM_EVERY_FRAME
 #define CAM_LOG_SPAM_EVERY_FRAME 0   /* set to 1 to restore old behaviour */
 #endif
+
+/* Define CAM_PSRAM_LEN_CHECK to enable PSRAM non-JPEG length check. */
 
 /* Number of bytes copied to SRAM for SOI validation when capturing
  * directly to PSRAM. Tunable to probe more of the frame start if needed. */
@@ -296,7 +299,7 @@ static void cam_task(void *arg)
                 if (cam_event == CAM_IN_SUC_EOF_EVENT) {
                     if(!cam_obj->psram_mode){
                         if (cam_obj->fb_size < (frame_buffer_event->len + pixels_per_dma)) {
-                            ESP_CAMERA_ETS_PRINTF(DRAM_STR("cam_hal: FB-OVF\r\n"));
+                           // ESP_CAMERA_ETS_PRINTF(DRAM_STR("cam_hal: FB-OVF\r\n"));
                             ll_cam_stop(cam_obj);
                             continue;
                         }
@@ -392,6 +395,15 @@ static void cam_task(void *arg)
                             if (cam_obj->jpeg_mode) {
                                 frame_buffer_event->len = cnt * cam_obj->dma_half_buffer_size;
                             } else {
+#if defined(CAM_PSRAM_LEN_CHECK)
+                                if (cam_obj->frame_copy_cnt > 0) {
+                                    unsigned expected_cnt = (unsigned)(cam_obj->frame_copy_cnt - 1);
+                                    if ((unsigned)cnt != expected_cnt) {
+                                        cam_obj->frames[frame_pos].en = 1;
+                                        g_cam_fb_drop_cnt++;
+                                    }
+                                }
+#endif
                                 frame_buffer_event->len = cam_obj->recv_size;
                             }
                         } else if (!cam_obj->jpeg_mode) {

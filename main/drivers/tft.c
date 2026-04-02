@@ -7,6 +7,7 @@
 #include "esp_lcd_panel_io.h"  // 需要单独包含: esp_lcd_panel_io_del声明
 #include "esp_lcd_panel_ops.h"  // 包含: esp_lcd_panel_draw_bitmap声明
 #include "esp_lcd_panel_st7789.h"  // 包含: esp_lcd_panel_dev.h -> esp_lcd_types.h
+#include "assert.h"
 
 
 
@@ -33,7 +34,7 @@ esp_err_t tft_drv_install(void)
 		.cs_gpio_num = SPI2_TFT_CS_PIN,
 		.pclk_hz = SPI2_TFT_CLK_MHZ * 1000 * 1000,
 		.spi_mode = 0,
-		.trans_queue_depth = 10,  
+		.trans_queue_depth = 2,  
 		.lcd_cmd_bits = 8,        
 		.lcd_param_bits = 8,      
 	};
@@ -70,8 +71,9 @@ esp_err_t tft_send_cmd(int cmd, const void *param, size_t param_size)
 static SemaphoreHandle_t sem = NULL;
 
 bool color_trans_done_callback(esp_lcd_panel_io_handle_t panel_io, esp_lcd_panel_io_event_data_t *edata, void *user_ctx) {
-    xSemaphoreGive(sem); 
-    return true;
+    BaseType_t high_priority_task_woken = pdFALSE;
+    xSemaphoreGiveFromISR(sem, &high_priority_task_woken);
+    return high_priority_task_woken == pdTRUE;
 }
 
 esp_err_t tft_init(void){
@@ -138,4 +140,13 @@ esp_err_t tft_display(int x0, int y0, int x1, int y1, const void *bitmap,uint32_
 		return ESP_ERR_TIMEOUT;
 	}
 	return ESP_OK;
+}
+
+void tft_clear(void){
+	uint8_t *buf = (uint8_t *)heap_caps_aligned_alloc(16, 240*320*2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    assert(buf != NULL && "Failed to allocate memory when clearing");
+    if(buf) ESP_LOGI(TAG, "Memory allocated");
+	memset(buf, 0x00, 240*320*2); // 填充黑色
+	tft_display(0, 0, 320, 240, buf, 100);
+    free(buf);
 }

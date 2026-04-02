@@ -42,6 +42,7 @@
             "command": " & D:/STM32_project/esp32/.venv/Scripts/python.exe d:/STM32_project/esp32/camera_viewer.py"
         }
     ]
-}
+},
+"idf.currentSetup": "d:\\v5.5.1\\esp-idf"
 }
 

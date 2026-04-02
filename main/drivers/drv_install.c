@@ -21,7 +21,7 @@ esp_err_t uart0_install();
 esp_err_t spi2_install();
 
 esp_err_t drv_install(void){
-	esp_err_t ret;
+	esp_err_t ret = ESP_OK;
 
 	ret = uart0_install();
 	if (ret != ESP_OK) {

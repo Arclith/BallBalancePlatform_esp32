@@ -5,6 +5,9 @@
 		},
 		{
 			"path": "../../v5.5.1/esp-idf"
+		},
+		{
+			"path": "../stm32_rtthread"
 		}
 	],
 	"settings": {

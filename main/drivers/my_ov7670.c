@@ -5,6 +5,7 @@
 #include "my_ov7670.h"
 #include "esp_log.h"
 #include "driver/gpio.h"
+#include "typedef.h"
 
 static const char *TAG = "OV7670_DRV";
 
@@ -28,7 +29,7 @@ static const char *TAG = "OV7670_DRV";
 #define CAM_PIN_HREF    40  // 行同步信号 (Horizontal Reference)
 #define CAM_PIN_PCLK    42  // 像素时钟 (Pixel Clock)
 
-#define CAM_CLK_FREQ_MHZ   14.5
+#define CAM_CLK_FREQ_MHZ   20
 
 static sensor_t *s = NULL;
 
@@ -57,9 +58,12 @@ esp_err_t ov7670_drv_install(void)
         .xclk_freq_hz = CAM_CLK_FREQ_MHZ * 1000000, 
         
         .sccb_i2c_port = -1, 
-
+#ifdef DEBUG
+        .pixel_format = PIXFORMAT_RGB565,
+#else
         .pixel_format = PIXFORMAT_YUV422,
-        .frame_size = FRAMESIZE_QVGA,   
+#endif
+        .frame_size = FRAMESIZE_320x240,   
         .fb_count = 2,
         .fb_location = CAMERA_FB_IN_PSRAM, 
         .grab_mode = CAMERA_GRAB_WHEN_EMPTY, 

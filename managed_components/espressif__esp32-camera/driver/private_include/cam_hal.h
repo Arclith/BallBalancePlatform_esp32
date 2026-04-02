@@ -21,6 +21,8 @@
 extern "C" {
 #endif
 
+#define CAM_PSRAM_LEN_CHECK
+
 /**
  * @brief Uninitialize the lcd_cam module
  *

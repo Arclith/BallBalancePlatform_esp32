@@ -141,10 +141,15 @@ static void CAMERA_ISR_IRAM_ATTR ll_cam_dma_isr(void *arg)
 
 bool IRAM_ATTR ll_cam_stop(cam_obj_t *cam)
 {
+#if defined(CAM_PSRAM_LEN_CHECK)
+    GDMA.channel[cam->dma_num].in.int_ena.in_suc_eof = 0;
+    GDMA.channel[cam->dma_num].in.int_clr.in_suc_eof = 1;
+#else
     if (cam->jpeg_mode || !cam->psram_mode) {
         GDMA.channel[cam->dma_num].in.int_ena.in_suc_eof = 0;
         GDMA.channel[cam->dma_num].in.int_clr.in_suc_eof = 1;
     }
+#endif
     GDMA.channel[cam->dma_num].in.link.stop = 1;
     return true;
 }
@@ -153,10 +158,15 @@ bool ll_cam_start(cam_obj_t *cam, int frame_pos)
 {
     LCD_CAM.cam_ctrl1.cam_start = 0;
 
+#if defined(CAM_PSRAM_LEN_CHECK)
+    GDMA.channel[cam->dma_num].in.int_clr.in_suc_eof = 1;
+    GDMA.channel[cam->dma_num].in.int_ena.in_suc_eof = 1;
+#else
     if (cam->jpeg_mode || !cam->psram_mode) {
         GDMA.channel[cam->dma_num].in.int_clr.in_suc_eof = 1;
         GDMA.channel[cam->dma_num].in.int_ena.in_suc_eof = 1;
     }
+#endif
 
     LCD_CAM.cam_ctrl1.cam_reset = 1;
     LCD_CAM.cam_ctrl1.cam_reset = 0;
