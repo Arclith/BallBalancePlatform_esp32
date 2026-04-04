@@ -409,9 +409,6 @@ void cam_task_entry(void *par){
             float cx, cy;
             // image_crop((uint16_t *)fb->buf, (uint16_t *)crop_buf, fb->width, fb->height, 0, 0,248, 240);
             
-            // 直接传递 fb->buf，并告知原始宽度 fb->width，让 SIMD 函数内部跳过 padding
-            // 参数: buf, binary, start_x, start_y, clip_w, clip_h, raw_w, thr, out_x, out_y
-            // 注意: start_x (0) 必须是 8 的倍数
 #ifdef DEBUG
 
             image_crop((uint16_t *)fb->buf, (uint16_t *)binary, fb->width, fb->height, 0, 0,248, 240);

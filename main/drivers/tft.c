@@ -3,10 +3,10 @@
 #include "freertos/FreeRTOS.h"
 #include "esp_err.h"
 #include "esp_log.h"
-#include "esp_lcd_io_spi.h"  // 自动包含: esp_lcd_types.h
-#include "esp_lcd_panel_io.h"  // 需要单独包含: esp_lcd_panel_io_del声明
-#include "esp_lcd_panel_ops.h"  // 包含: esp_lcd_panel_draw_bitmap声明
-#include "esp_lcd_panel_st7789.h"  // 包含: esp_lcd_panel_dev.h -> esp_lcd_types.h
+#include "esp_lcd_io_spi.h"  
+#include "esp_lcd_panel_io.h"  
+#include "esp_lcd_panel_ops.h"  
+#include "esp_lcd_panel_st7789.h"  
 #include "assert.h"
 
 
@@ -15,10 +15,10 @@ static const char *TAG = "tft";
 #define LOG_LOCAL_LEVEL ESP_LOG_DEBUG
 #include "esp_log.h"
 
-// CS is on SPI2 bus, other pins must be set to match your board
+
 #define SPI2_TFT_CS_PIN  10
-#define SPI2_TFT_DC_PIN  9   // D/C pin, change to your wiring
-#define SPI2_TFT_RST_PIN 8   // Reset pin, set to -1 if not used
+#define SPI2_TFT_DC_PIN  9   
+#define SPI2_TFT_RST_PIN 8   
 #define SPI2_TFT_CLK_MHZ	30
 
 

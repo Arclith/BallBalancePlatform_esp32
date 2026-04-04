@@ -69,9 +69,7 @@ esp_err_t ov7670_drv_install(void)
         .grab_mode = CAMERA_GRAB_WHEN_EMPTY, 
     };
 
-    // 【核心修改 2】
-    // 官方驱动在扫描时非常快，OV7670 可能还没准备好。
-    // 我们手动做一次硬复位，确保时序。
+
     gpio_config_t rst_conf = {
         .pin_bit_mask = (1ULL << CAM_PIN_RESET) | (1ULL << CAM_PIN_PWDN),
         .mode = GPIO_MODE_OUTPUT,
@@ -80,7 +78,7 @@ esp_err_t ov7670_drv_install(void)
     
     gpio_set_level(CAM_PIN_PWDN, 0); // 正常模式
     gpio_set_level(CAM_PIN_RESET, 0); // 复位
-    vTaskDelay(pdMS_TO_TICKS(100));     // 给够时间
+    vTaskDelay(pdMS_TO_TICKS(100));    
     gpio_set_level(CAM_PIN_RESET, 1); // 释放复位
     vTaskDelay(pdMS_TO_TICKS(100));
 
@@ -130,10 +128,10 @@ void ov7670_init(void)
     
     // 【解决过曝核心修改】
     s->set_reg(s, 0x13, 0xFF, 0xE7); // COM8: 硬件自动曝光开启
-    s->set_reg(s, 0x14, 0xFF, 0x3A); // COM9: 降低自动增益上限(4x)，防止雪白一片
-    s->set_reg(s, 0x24, 0xFF, 0x75); // AEW: 调低高阈值，只要稍微亮一点就强制压低快门
+    s->set_reg(s, 0x14, 0xFF, 0x3A); // COM9: 降低自动增益上限
+    s->set_reg(s, 0x24, 0xFF, 0x75); // AEW: 调低高阈值
     s->set_reg(s, 0x25, 0xFF, 0x30); // AEB: 调低低阈值
-    s->set_reg(s, 0x26, 0xFF, 0xFB); // VPT: 快速响应步长拉满，让曝光调节不再“迟钝”
+    s->set_reg(s, 0x26, 0xFF, 0xFB); 
    // s->set_reg(s, 0x4C, 0xFF, 0x10); 
     
     s->set_reg(s, 0x42, 0x01, 0x01); // COM17: 开启全屏曝光采样，防止局部高光导致整体过曝

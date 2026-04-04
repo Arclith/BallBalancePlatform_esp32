@@ -10,9 +10,7 @@
 
 static const char *TAG = "shell_task";
 
-/**
- * @brief 辅助函数：将内核统计字符串中的 Tab 替换为垂直对齐的空格，并实现截断
- */
+
 static void print_aligned_info(char *buf, int max_cols) {
     char *line = strtok(buf, "\n");
     while (line != NULL) {
@@ -38,12 +36,7 @@ static void print_aligned_info(char *buf, int max_cols) {
     }
 }
 
-/**
- * @brief 打印任务运行状态（CPU利用率）
- * 注意：需要在 sdkconfig 中开启：
- * CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
- * CONFIG_FREERTOS_STATS_FORMATTING_FUNCTIONS=y
- */
+
 void shell_cmd_stats(void) {
 #if CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS
     char *buf = malloc(2048);
@@ -67,13 +60,7 @@ void shell_cmd_stats(void) {
 #endif
 }
 
-/**
- * @brief Print task list (stack, priority, core ID)
- * Requires:
- * CONFIG_FREERTOS_USE_TRACE_FACILITY=y
- * CONFIG_FREERTOS_STATS_FORMATTING_FUNCTIONS=y
- * CONFIG_FREERTOS_VTASKLIST_INCLUDE_COREID=y
- */
+
 void shell_cmd_tasks(void) {
 #if CONFIG_FREERTOS_USE_TRACE_FACILITY
     char *buf = malloc(2048);
@@ -171,6 +158,5 @@ static void shell_task(void *pvParameters) {
 }
 
 void shell_task_init(void) {
-    // 优先级设低一点，不要影响核心业务
     xTaskCreate(shell_task, "shell_ui", 4096, NULL, 5, NULL);
 }
