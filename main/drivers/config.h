@@ -10,7 +10,12 @@ extern "C" {
 
 
 #define CAM_PSRAM_LEN_CHECK
-//#define DEBUG // #define DEBUG 开启后tft屏显示原始图像
+
+/*开启后tft屏显示原始图像*/
+//#define DEBUG 
+
+/*关闭后可通过camera_viewer.py在电脑上查看图像*/
+#define CAM_TO_TFT_ENABLE 
 
 #ifdef __cplusplus
 }

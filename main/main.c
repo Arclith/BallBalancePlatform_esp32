@@ -20,10 +20,9 @@
 #include "driver/gpio.h"
 #include "esp_task_wdt.h"
 #include "esp_freertos_hooks.h"
-#include "typedef.h"
+#include "config.h"
 #include "tft.h"
 
-#define CAM_TO_TFT_ENABLE 
 
 static const char *TAG = "MAIN";
 

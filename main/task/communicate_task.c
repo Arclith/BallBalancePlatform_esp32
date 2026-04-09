@@ -3,7 +3,7 @@
 #include "drv_uart.h"
 #include <string.h>
 #include "esp_err.h"
-#include "typedef.h"
+#include "config.h"
 
 static const char *TAG = "comm_task";
 #define LOG_LOCAL_LEVEL ESP_LOG_INFO

@@ -5,7 +5,7 @@
 #include "my_ov7670.h"
 #include "esp_log.h"
 #include "driver/gpio.h"
-#include "typedef.h"
+#include "config.h"
 
 static const char *TAG = "OV7670_DRV";
 

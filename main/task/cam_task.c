@@ -11,7 +11,7 @@
 #include "tft.h"
 #include "esp_heap_caps.h"
 #include <assert.h>
-#include "typedef.h"
+#include "config.h"
 #define CONFIG_ESP32S3_VECTOR_ENABLE 1
 
 // 使用 GCC 向量扩展，128-bit 向量（4 x 32-bit）用于并行处理 4 个像素
